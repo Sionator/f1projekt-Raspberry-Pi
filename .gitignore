@@ -1,3 +1,6 @@
 # Ordner, die nicht auf GitHub sollen
 venv/
 cache/
+__pycache__/
+.DS_Store
+*.exe

@@ -4,13 +4,15 @@ from flask import Flask, jsonify, render_template
 import datenquelle as dq
 
 app = Flask(__name__)
+dq.indexe_anlegen()
 
 @app.route("/")
 def startseite():
     return render_template("index.html")
 
-# Replay-Uhr: startet beim Rennstart
-START = datetime.fromisoformat("2026-09-06T13:00:00")
+# Replay-Uhr: startet beim Rennstart und stoppt beim Rennende
+START = datetime.fromisoformat(dq.rennstart()).replace(tzinfo=None)
+ENDE = datetime.fromisoformat(dq.rennende()).replace(tzinfo=None)
 uhr = {"echt_start": time.time(), "rennzeit_start": START, "tempo": 1, "pause": False}
 
 
@@ -18,7 +20,7 @@ def rennzeit():
     if uhr["pause"]:
         return uhr["rennzeit_start"]
     vergangen = (time.time() - uhr["echt_start"]) * uhr["tempo"]
-    return uhr["rennzeit_start"] + timedelta(seconds=vergangen)
+    return min(uhr["rennzeit_start"] + timedelta(seconds=vergangen), ENDE)
 
 
 def zeit_text():
@@ -39,6 +41,7 @@ def status():
         "flagge": dq.flagge_bei(z),
         "tempo": uhr["tempo"],
         "pause": uhr["pause"],
+        "ende": rennzeit() >= ENDE,
     })
 
 
@@ -75,6 +78,22 @@ def karte():
     return jsonify([{"nummer": n, "x": x, "y": y} for n, x, y, _ in dq.orte_bei(z)])
 
 
+@app.route("/api/wetter")
+def wetter():
+    w = dq.wetter_bei(zeit_text())
+    if w is None:
+        return jsonify({})
+    luft, strecke, feuchtigkeit, regen, wind, windrichtung = w
+    return jsonify({
+        "luft": luft,
+        "strecke": strecke,
+        "feuchtigkeit": feuchtigkeit,
+        "regen": bool(regen),
+        "wind": wind,
+        "windrichtung": windrichtung,
+    })
+
+
 @app.route("/api/pause", methods=["POST"])
 def pause():
     uhr_neu_setzen()
@@ -90,6 +109,5 @@ def tempo(wert):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
-
-from flask import Flask, jsonify, render_template
+    # host="0.0.0.0" -> auch von anderen Geräten (z.B. Raspberry Pi) erreichbar
+    app.run(host="0.0.0.0", debug=True)
