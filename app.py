@@ -94,6 +94,40 @@ def wetter():
     })
 
 
+@app.route("/api/meldungen")
+def meldungen():
+    return jsonify([
+        {"runde": r, "kategorie": k, "flagge": f, "text": t, "zeit": d}
+        for r, k, f, t, d in dq.meldungen_bei(zeit_text())
+    ])
+
+
+@app.route("/api/runden")
+def runden():
+    return jsonify(dq.runden_bei(zeit_text()))
+
+
+@app.route("/api/box")
+def box():
+    return jsonify([
+        {"nummer": n, "runde": r, "boxengasse": b, "standzeit": s, "zeit": d}
+        for n, r, b, s, d in dq.boxenstopps_bei(zeit_text())
+    ])
+
+
+@app.route("/api/springen/<int:runde>", methods=["POST"])
+def springen(runde):
+    # Replay zu einer bestimmten Runde springen
+    start = dq.rundenstart(runde)
+    if start is None:
+        return jsonify({"fehler": f"Runde {runde} gibt es nicht"}), 404
+    # +1 Sekunde, damit die Runde sicher schon begonnen hat
+    start = datetime.fromisoformat(start).replace(tzinfo=None, microsecond=0)
+    uhr["rennzeit_start"] = start + timedelta(seconds=1)
+    uhr["echt_start"] = time.time()
+    return jsonify({"runde": runde, "zeit": zeit_text()})
+
+
 @app.route("/api/pause", methods=["POST"])
 def pause():
     uhr_neu_setzen()

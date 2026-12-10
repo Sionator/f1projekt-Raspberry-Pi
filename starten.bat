@@ -1,7 +1,8 @@
 @echo off
 cd /d "%~dp0"
-if not exist cache mkdir cache
 call venv\Scripts\activate.bat
-echo Lade Rennen... bitte warten
-python laden.py > ergebnis.txt 2>&1
-echo FERTIG >> ergebnis.txt
+echo F1 Pit Wall startet... (Fenster offen lassen, Ctrl+C zum Beenden)
+rem Browser nach 3 Sekunden oeffnen, wenn der Server laeuft
+start "" cmd /c "timeout /t 3 >nul & start http://localhost:5000"
+python app.py
+pause

@@ -147,6 +147,69 @@ def wetter_bei(zeit):
     return w
 
 
+def meldungen_bei(zeit, anzahl=10):
+    # Die letzten Rennleitungs-Meldungen, neueste zuerst
+    con = verbindung()
+    daten = con.execute("""
+        SELECT runde, kategorie, flagge, text, datum
+        FROM meldungen
+        WHERE datum <= ?
+        ORDER BY datum DESC
+        LIMIT ?
+    """, (zeit, anzahl)).fetchall()
+    con.close()
+    return daten
+
+
+def runden_bei(zeit):
+    # Pro Fahrer: letzte fertige Runde + persönliche Bestzeit
+    # (datum = Rundenstart, fertig ist die Runde erst bei datum + zeit)
+    from datetime import datetime, timedelta
+    jetzt = datetime.fromisoformat(zeit).replace(tzinfo=None)
+    con = verbindung()
+    daten = con.execute("""
+        SELECT nummer, runde, zeit, datum
+        FROM rundenzeiten
+        WHERE datum <= ? AND zeit IS NOT NULL
+        ORDER BY datum
+    """, (zeit,)).fetchall()
+    con.close()
+
+    ergebnis = {}
+    for nummer, runde, rundenzeit, datum in daten:
+        start = datetime.fromisoformat(datum).replace(tzinfo=None)
+        if start + timedelta(seconds=rundenzeit) > jetzt:
+            continue  # Runde läuft noch
+        f = ergebnis.setdefault(nummer, {"nummer": nummer, "beste_zeit": None})
+        f["letzte_runde"] = runde
+        f["letzte_zeit"] = rundenzeit
+        if f["beste_zeit"] is None or rundenzeit < f["beste_zeit"]:
+            f["beste_zeit"] = rundenzeit
+    return list(ergebnis.values())
+
+
+def boxenstopps_bei(zeit):
+    con = verbindung()
+    daten = con.execute("""
+        SELECT nummer, runde, boxengasse, standing_time, datum
+        FROM box
+        WHERE datum <= ? AND boxengasse < 300   -- ohne Wartezeit bei roter Flagge
+        ORDER BY datum
+    """, (zeit,)).fetchall()
+    con.close()
+    return daten
+
+
+def rundenstart(runde):
+    # Zeitpunkt, an dem der Leader die Runde beginnt
+    con = verbindung()
+    start = con.execute(
+        "SELECT MIN(datum) FROM rundenzeiten WHERE runde = ?", (runde,)
+    ).fetchone()[0]
+    con.close()
+    return start
+
+
 if __name__ == "__main__":
     zeit = "2026-09-06T13:30:00"
     print("Start:", rennstart())
